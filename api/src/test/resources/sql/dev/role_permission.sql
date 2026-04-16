@@ -41,10 +41,26 @@ CREATE TABLE `role_permission`
 LOCK TABLES `role_permission` WRITE;
 /*!40000 ALTER TABLE `role_permission`
     DISABLE KEYS */;
-INSERT INTO `role_permission`
-VALUES (3, 1);
-INSERT INTO `role_permission`
-VALUES (3, 5);
+-- 超级管理员拥有所有权限
+INSERT INTO `role_permission` VALUES (1, 1);
+INSERT INTO `role_permission` VALUES (1, 2);
+INSERT INTO `role_permission` VALUES (1, 3);
+INSERT INTO `role_permission` VALUES (1, 4);
+INSERT INTO `role_permission` VALUES (1, 5);
+INSERT INTO `role_permission` VALUES (1, 6);
+INSERT INTO `role_permission` VALUES (1, 7);
+INSERT INTO `role_permission` VALUES (1, 8);
+INSERT INTO `role_permission` VALUES (1, 9);
+INSERT INTO `role_permission` VALUES (1, 10);
+INSERT INTO `role_permission` VALUES (1, 11);
+INSERT INTO `role_permission` VALUES (1, 12);
+INSERT INTO `role_permission` VALUES (1, 13);
+INSERT INTO `role_permission` VALUES (1, 14);
+INSERT INTO `role_permission` VALUES (1, 15);
+INSERT INTO `role_permission` VALUES (1, 16);
+-- 普通用户权限
+INSERT INTO `role_permission` VALUES (3, 1);
+INSERT INTO `role_permission` VALUES (3, 5);
 /*!40000 ALTER TABLE `role_permission`
     ENABLE KEYS */;
 UNLOCK TABLES;

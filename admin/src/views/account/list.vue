@@ -17,6 +17,21 @@
             v-if="hasPermission('account:add')"
             @click.native.prevent="showAddAccountDialog"
           >添加账号</el-button>
+          <el-button
+            type="warning"
+            size="mini"
+            icon="el-icon-download"
+            v-if="hasPermission('account:export')"
+            @click.native.prevent="handleExport"
+            :loading="exportLoading"
+          >导出</el-button>
+          <el-button
+            type="info"
+            size="mini"
+            icon="el-icon-upload2"
+            v-if="hasPermission('account:import')"
+            @click.native.prevent="showImportDialog"
+          >导入</el-button>
         </el-form-item>
 
         <span v-if="hasPermission('account:search')">
@@ -165,10 +180,94 @@
         >更新角色</el-button>
       </div>
     </el-dialog>
+
+    <!-- 导入对话框 -->
+    <el-dialog title="导入账户" :visible.sync="importDialogVisible" width="600px">
+      <div style="margin-bottom: 20px;">
+        <el-alert
+          title="导入说明"
+          type="info"
+          description="请先下载模板，按模板格式填写数据后上传。重复用户名将更新已有账户信息。"
+          show-icon
+          :closable="false"
+        />
+      </div>
+      <div style="margin-bottom: 20px;">
+        <el-button type="text" @click="downloadImportTemplate">
+          <i class="el-icon-download"></i> 下载导入模板
+        </el-button>
+      </div>
+      <el-upload
+        ref="upload"
+        action="#"
+        :auto-upload="false"
+        :on-change="handleFileChange"
+        :on-remove="handleFileRemove"
+        :file-list="fileList"
+        accept=".xlsx,.xls"
+        :limit="1"
+      >
+        <el-button slot="trigger" type="primary">选择文件</el-button>
+        <div slot="tip" class="el-upload__tip">只能上传Excel文件(.xlsx或.xls)</div>
+      </el-upload>
+      <!-- 导入预览表格 -->
+      <el-table
+        v-if="importPreviewData.length > 0"
+        :data="importPreviewData"
+        border
+        size="small"
+        style="margin-top: 20px;"
+        max-height="300"
+      >
+        <el-table-column type="index" label="#" width="50" />
+        <el-table-column prop="name" label="用户名" />
+        <el-table-column prop="email" label="邮箱" />
+        <el-table-column prop="roleName" label="角色" />
+        <el-table-column prop="status" label="状态" width="100">
+          <template slot-scope="scope">
+            <el-tag :type="scope.row.status === '有效' ? 'success' : 'danger'">
+              {{ scope.row.status }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column prop="errorMsg" label="错误信息" show-overflow-tooltip />
+      </el-table>
+      <div slot="footer" class="dialog-footer">
+        <el-button @click="importDialogVisible = false">取消</el-button>
+        <el-button
+          type="primary"
+          :loading="importLoading"
+          :disabled="fileList.length === 0"
+          @click="handleImport"
+        >确认导入</el-button>
+      </div>
+    </el-dialog>
+
+    <!-- 导入结果对话框 -->
+    <el-dialog title="导入结果" :visible.sync="importResultVisible" width="500px">
+      <div style="text-align: center; margin-bottom: 20px;">
+        <el-statistic title="总记录数" :value="importResult.totalCount" />
+        <el-statistic title="成功数" :value="importResult.successCount" class="success-statistic" />
+        <el-statistic title="失败数" :value="importResult.failCount" class="error-statistic" />
+      </div>
+      <el-table
+        v-if="importResult.errorList && importResult.errorList.length > 0"
+        :data="importResult.errorList"
+        border
+        size="small"
+        max-height="300"
+      >
+        <el-table-column prop="rowNum" label="行号" width="80" />
+        <el-table-column prop="errorMsg" label="错误信息" />
+      </el-table>
+      <div slot="footer" class="dialog-footer">
+        <el-button type="primary" @click="importResultVisible = false">确定</el-button>
+      </div>
+    </el-dialog>
   </div>
 </template>
 <script>
-import { list as getAccountList, search, register, remove, update as updateAccount } from '@/api/account'
+import { list as getAccountList, search, register, remove, update as updateAccount, exportExcel, downloadTemplate, importExcel } from '@/api/account'
 import { list as getRoleList, updateAccountRole } from '@/api/role'
 import { isValidateEmail } from '@/utils/validate'
 import { unix2CurrentTime } from '@/utils'
@@ -242,6 +341,20 @@ export default {
         password: [
           { required: true, trigger: 'blur', validator: validatePassword }
         ]
+      },
+      // 导入相关
+      exportLoading: false,
+      importDialogVisible: false,
+      importLoading: false,
+      importResultVisible: false,
+      fileList: [],
+      importFile: null,
+      importPreviewData: [],
+      importResult: {
+        totalCount: 0,
+        successCount: 0,
+        failCount: 0,
+        errorList: []
       }
     }
   },
@@ -434,6 +547,96 @@ export default {
         })
       }).catch(() => {
         this.$message.info('已取消删除')
+      })
+    },
+    /**
+     * 导出Excel
+     */
+    handleExport() {
+      this.exportLoading = true
+      exportExcel().then(response => {
+        const blob = new Blob([response], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+        const link = document.createElement('a')
+        link.href = URL.createObjectURL(blob)
+        link.download = '账户列表_' + new Date().getTime() + '.xlsx'
+        link.click()
+        URL.revokeObjectURL(link.href)
+        this.$message.success('导出成功')
+      }).catch(() => {
+        this.$message.error('导出失败')
+      }).finally(() => {
+        this.exportLoading = false
+      })
+    },
+    /**
+     * 显示导入对话框
+     */
+    showImportDialog() {
+      this.importDialogVisible = true
+      this.fileList = []
+      this.importFile = null
+      this.importPreviewData = []
+    },
+    /**
+     * 下载导入模板
+     */
+    downloadImportTemplate() {
+      downloadTemplate().then(response => {
+        const blob = new Blob([response], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+        const link = document.createElement('a')
+        link.href = URL.createObjectURL(blob)
+        link.download = '账户导入模板.xlsx'
+        link.click()
+        URL.revokeObjectURL(link.href)
+        this.$message.success('模板下载成功')
+      }).catch(() => {
+        this.$message.error('模板下载失败')
+      })
+    },
+    /**
+     * 文件选择变化
+     */
+    handleFileChange(file, fileList) {
+      this.importFile = file.raw
+      this.fileList = fileList
+      // 简单的预览数据（实际项目中可以读取Excel文件内容）
+      this.importPreviewData = []
+    },
+    /**
+     * 文件移除
+     */
+    handleFileRemove() {
+      this.importFile = null
+      this.fileList = []
+      this.importPreviewData = []
+    },
+    /**
+     * 执行导入
+     */
+    handleImport() {
+      if (!this.importFile) {
+        this.$message.warning('请选择要导入的文件')
+        return
+      }
+      this.importLoading = true
+      const formData = new FormData()
+      formData.append('file', this.importFile)
+      importExcel(formData).then(response => {
+        this.importResult = response.data
+        this.importDialogVisible = false
+        this.importResultVisible = true
+        this.getAccountList()
+        if (response.data.failCount === 0) {
+          this.$message.success(`成功导入 ${response.data.successCount} 条记录`)
+        } else {
+          this.$message.warning(`导入完成：成功 ${response.data.successCount} 条，失败 ${response.data.failCount} 条`)
+        }
+      }).catch(() => {
+        this.$message.error('导入失败')
+      }).finally(() => {
+        this.importLoading = false
+        this.fileList = []
+        this.importFile = null
       })
     }
   }

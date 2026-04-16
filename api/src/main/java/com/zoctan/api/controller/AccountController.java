@@ -6,7 +6,9 @@ import com.zoctan.api.core.jwt.JwtUtil;
 import com.zoctan.api.core.response.Result;
 import com.zoctan.api.core.response.ResultGenerator;
 import com.zoctan.api.dto.AccountDto;
+import com.zoctan.api.dto.AccountImportDto;
 import com.zoctan.api.dto.AccountWithRole;
+import com.zoctan.api.dto.ImportResultDto;
 import com.zoctan.api.entity.Account;
 import com.zoctan.api.service.AccountService;
 import com.zoctan.api.service.impl.AccountDetailsServiceImpl;
@@ -15,9 +17,12 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import javax.annotation.Resource;
+import javax.servlet.http.HttpServletResponse;
 import javax.validation.Valid;
+import java.io.IOException;
 import java.security.Principal;
 import java.util.List;
 import java.util.Map;
@@ -170,5 +175,43 @@ public class AccountController {
     final UserDetails accountDetails = this.userDetailsService.loadUserByUsername(name);
     final String token = this.jwtUtil.sign(name, accountDetails.getAuthorities(), true);
     return ResultGenerator.genOkResult(token);
+  }
+
+  /**
+   * 导出账户列表到Excel
+   * 仅超级管理员有权限
+   */
+  @PreAuthorize("hasAuthority('account:export')")
+  @GetMapping("/export")
+  public void exportToExcel(HttpServletResponse response) throws IOException {
+    this.accountService.exportAllToExcel(response);
+  }
+
+  /**
+   * 下载账户导入模板
+   * 仅超级管理员有权限
+   */
+  @PreAuthorize("hasAuthority('account:import')")
+  @GetMapping("/template")
+  public void downloadTemplate(HttpServletResponse response) throws IOException {
+    this.accountService.downloadImportTemplate(response);
+  }
+
+  /**
+   * 从Excel导入账户
+   * 仅超级管理员有权限
+   */
+  @PreAuthorize("hasAuthority('account:import')")
+  @PostMapping("/import")
+  public Result importFromExcel(@RequestParam("file") MultipartFile file) throws IOException {
+    if (file.isEmpty()) {
+      return ResultGenerator.genFailedResult("请选择要上传的文件");
+    }
+    String filename = file.getOriginalFilename();
+    if (filename == null || (!filename.endsWith(".xlsx") && !filename.endsWith(".xls"))) {
+      return ResultGenerator.genFailedResult("请上传Excel文件(.xlsx或.xls)");
+    }
+    ImportResultDto<AccountImportDto> result = this.accountService.importFromExcel(file.getInputStream());
+    return ResultGenerator.genOkResult(result);
   }
 }

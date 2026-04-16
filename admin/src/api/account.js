@@ -76,3 +76,31 @@ export function logout() {
     method: 'delete'
   })
 }
+
+// Excel导入导出相关接口
+export function exportExcel() {
+  return request({
+    url: '/account/export',
+    method: 'get',
+    responseType: 'blob'
+  })
+}
+
+export function downloadTemplate() {
+  return request({
+    url: '/account/template',
+    method: 'get',
+    responseType: 'blob'
+  })
+}
+
+export function importExcel(data) {
+  return request({
+    url: '/account/import',
+    method: 'post',
+    data: data,
+    headers: {
+      'Content-Type': 'multipart/form-data'
+    }
+  })
+}

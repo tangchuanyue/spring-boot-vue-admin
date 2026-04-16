@@ -62,6 +62,14 @@ INSERT INTO `permission`
 VALUES (11, '角色', 'role:delete', '删除');
 INSERT INTO `permission`
 VALUES (12, '角色', 'role:search', '搜索');
+INSERT INTO `permission`
+VALUES (13, '账号', 'account:export', '导出');
+INSERT INTO `permission`
+VALUES (14, '账号', 'account:import', '导入');
+INSERT INTO `permission`
+VALUES (15, '角色', 'role:export', '导出');
+INSERT INTO `permission`
+VALUES (16, '角色', 'role:import', '导入');
 /*!40000 ALTER TABLE `permission`
     ENABLE KEYS */;
 UNLOCK TABLES;
