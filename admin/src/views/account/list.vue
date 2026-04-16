@@ -168,7 +168,7 @@
   </div>
 </template>
 <script>
-import { list as getAccountList, search, register, remove, update as updateAccount } from '@/api/account'
+import { list as getAccountList, search, register, remove, updateAccount } from '@/api/account'
 import { list as getRoleList, updateAccountRole } from '@/api/role'
 import { isValidateEmail } from '@/utils/validate'
 import { unix2CurrentTime } from '@/utils'
