@@ -1,9 +1,12 @@
 package com.zoctan.api.service;
 
 import com.zoctan.api.core.service.Service;
+import com.zoctan.api.dto.ImportResult;
+import com.zoctan.api.dto.RoleImportDto;
 import com.zoctan.api.dto.RoleWithPermission;
 import com.zoctan.api.dto.RoleWithResource;
 import com.zoctan.api.entity.Role;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -33,4 +36,28 @@ public interface RoleService extends Service<Role> {
    * @return 角色可控资源列表
    */
   List<RoleWithResource> listRoleWithPermission();
+
+  /**
+   * 导出角色列表为Excel
+   *
+   * @return Excel字节数组
+   * @throws Exception 异常
+   */
+  byte[] exportRoles() throws Exception;
+
+  /**
+   * 从Excel导入角色
+   *
+   * @param file Excel文件
+   * @return 导入结果
+   * @throws Exception 异常
+   */
+  ImportResult importRoles(MultipartFile file) throws Exception;
+
+  /**
+   * 批量保存或更新角色
+   *
+   * @param roleList 角色列表
+   */
+  void saveOrUpdateBatch(List<RoleImportDto> roleList);
 }

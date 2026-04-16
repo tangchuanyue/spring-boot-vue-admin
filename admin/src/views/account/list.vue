@@ -17,6 +17,21 @@
             v-if="hasPermission('account:add')"
             @click.native.prevent="showAddAccountDialog"
           >添加账号</el-button>
+          <el-button
+            type="warning"
+            size="mini"
+            icon="el-icon-download"
+            v-if="hasPermission('account:export')"
+            @click.native.prevent="handleExport"
+            :loading="exportLoading"
+          >导出</el-button>
+          <el-button
+            type="info"
+            size="mini"
+            icon="el-icon-upload2"
+            v-if="hasPermission('account:import')"
+            @click.native.prevent="showImportDialog"
+          >导入</el-button>
         </el-form-item>
 
         <span v-if="hasPermission('account:search')">
@@ -165,10 +180,46 @@
         >更新角色</el-button>
       </div>
     </el-dialog>
+
+    <el-dialog title="导入账户" :visible.sync="importDialogVisible" width="600px">
+      <el-upload
+        ref="upload"
+        action="#"
+        :auto-upload="false"
+        :limit="1"
+        accept=".xlsx,.xls"
+        :on-change="handleFileChange"
+        :file-list="fileList"
+      >
+        <el-button size="small" type="primary">选择文件</el-button>
+        <div slot="tip" class="el-upload__tip">只能上传xlsx/xls文件</div>
+      </el-upload>
+      <div style="margin-top: 10px;">
+        <el-button size="small" @click="handleDownloadTemplate">下载模板</el-button>
+      </div>
+      <div v-if="importResult" style="margin-top: 20px;">
+        <el-alert
+          :title="'导入完成：成功 ' + importResult.successCount + ' 条，失败 ' + importResult.failCount + ' 条'"
+          :type="importResult.failCount > 0 ? 'warning' : 'success'"
+          :closable="false"
+          show-icon
+        />
+        <div v-if="importResult.errors && importResult.errors.length > 0" style="margin-top: 10px;">
+          <el-table :data="importResult.errors" border size="small" max-height="200">
+            <el-table-column prop="row" label="行号" width="80" />
+            <el-table-column prop="reason" label="错误原因" />
+          </el-table>
+        </div>
+      </div>
+      <div slot="footer" class="dialog-footer">
+        <el-button @click.native.prevent="importDialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="importLoading" @click.native.prevent="handleImport">确认导入</el-button>
+      </div>
+    </el-dialog>
   </div>
 </template>
 <script>
-import { list as getAccountList, search, register, remove, update as updateAccount } from '@/api/account'
+import { list as getAccountList, search, register, remove, update as updateAccount, exportAccounts, importAccounts, downloadTemplate } from '@/api/account'
 import { list as getRoleList, updateAccountRole } from '@/api/role'
 import { isValidateEmail } from '@/utils/validate'
 import { unix2CurrentTime } from '@/utils'
@@ -206,14 +257,14 @@ export default {
       }
     }
     return {
-      accountList: [], // 用户列表
-      roleList: [], // 全部角色
-      filterRoleNameList: [], // 用于过滤表格角色的列表 http://element-cn.eleme.io/#/zh-CN/component/table#shai-xuan
-      listLoading: false, // 数据加载等待动画
-      total: 0, // 数据总数
+      accountList: [],
+      roleList: [],
+      filterRoleNameList: [],
+      listLoading: false,
+      total: 0,
       listQuery: {
-        page: 1, // 页码
-        size: 9 // 每页数量
+        page: 1,
+        size: 9
       },
       dialogStatus: 'add',
       dialogFormVisible: false,
@@ -222,13 +273,13 @@ export default {
         update: '修改账号',
         add: '添加账号'
       },
-      btnLoading: false, // 按钮等待动画
+      btnLoading: false,
       tmpAccount: {
         accountId: '',
         email: '',
         name: '',
         password: '',
-        roleId: 2 // 对应后端数据库普通用户角色Id
+        roleId: 2
       },
       search: {
         page: null,
@@ -242,7 +293,13 @@ export default {
         password: [
           { required: true, trigger: 'blur', validator: validatePassword }
         ]
-      }
+      },
+      exportLoading: false,
+      importDialogVisible: false,
+      importLoading: false,
+      fileList: [],
+      selectedFile: null,
+      importResult: null
     }
   },
   computed: {
@@ -250,9 +307,6 @@ export default {
   },
   methods: {
     unix2CurrentTime,
-    /**
-     * 获取所有角色
-     */
     getRoleList() {
       getRoleList().then(response => {
         this.roleList = response.data.list
@@ -260,9 +314,6 @@ export default {
         this.$message.error('加载角色失败')
       })
     },
-    /**
-     * 获取用户列表
-     */
     getAccountList() {
       this.listLoading = true
       getAccountList(this.listQuery).then(response => {
@@ -293,47 +344,25 @@ export default {
         this.$message.error('搜索失败')
       })
     },
-    /**
-     * 改变每页数量
-     * @param size 页大小
-     */
     handleSizeChange(size) {
       this.listQuery.size = size
       this.listQuery.page = 1
       this.getAccountList()
     },
-    /**
-     * 改变页码
-     * @param page 页号
-     */
     handleCurrentChange(page) {
       this.listQuery.page = page
       this.getAccountList()
     },
-    /**
-     * 表格序号
-     * 可参考自定义表格序号
-     * http://element-cn.eleme.io/#/zh-CN/component/table#zi-ding-yi-suo-yin
-     * @param index 数据下标
-     * @returns 表格序号
-     */
     getIndex(index) {
       return (this.listQuery.page - 1) * this.listQuery.size + index + 1
     },
-    /**
-     * 显示添加用户对话框
-     */
     showAddAccountDialog() {
-      // 显示新增对话框
       this.dialogFormVisible = true
       this.dialogStatus = 'add'
       this.tmpAccount.email = ''
       this.tmpAccount.name = ''
       this.tmpAccount.password = ''
     },
-    /**
-     * 添加用户
-     */
     addAccount() {
       this.$refs.tmpAccount.validate(valid => {
         if (valid && this.isUniqueDetail(this.tmpAccount)) {
@@ -350,10 +379,6 @@ export default {
         }
       })
     },
-    /**
-     * 显示修改用户对话框
-     * @param index 用户下标
-     */
     showUpdateAccountDialog(index) {
       this.dialogFormVisible = true
       this.dialogStatus = 'update'
@@ -363,9 +388,6 @@ export default {
       this.tmpAccount.password = ''
       this.tmpAccount.roleId = this.accountList[index].roleId
     },
-    /**
-     * 更新用户
-     */
     updateAccount() {
       updateAccount(this.tmpAccount).then(() => {
         this.$message.success('更新成功')
@@ -375,10 +397,6 @@ export default {
         this.$message.error('更新失败')
       })
     },
-    /**
-     * 显示修改用户角色对话框
-     * @param index 用户下标
-     */
     showUpdateAccountRoleDialog(index) {
       this.dialogFormVisible = true
       this.dialogStatus = 'updateRole'
@@ -388,9 +406,6 @@ export default {
       this.tmpAccount.password = ''
       this.tmpAccount.roleId = this.accountList[index].roleId
     },
-    /**
-     * 更新用户角色
-     */
     updateAccountRole() {
       updateAccountRole(this.tmpAccount).then(() => {
         this.$message.success('更新成功')
@@ -400,10 +415,6 @@ export default {
         this.$message.error('更新失败')
       })
     },
-    /**
-     * 用户资料是否唯一
-     * @param account 用户
-     */
     isUniqueDetail(account) {
       for (let i = 0; i < this.accountList.length; i++) {
         if (this.accountList[i].name === account.name) {
@@ -417,10 +428,6 @@ export default {
       }
       return true
     },
-    /**
-     * 删除用户
-     * @param index 用户下标
-     */
     removeAccount(index) {
       this.$confirm('删除该账户？', '警告', {
         confirmButtonText: '是',
@@ -434,6 +441,59 @@ export default {
         })
       }).catch(() => {
         this.$message.info('已取消删除')
+      })
+    },
+    handleExport() {
+      this.exportLoading = true
+      exportAccounts().then(response => {
+        const blob = new Blob([response], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+        const link = document.createElement('a')
+        link.href = window.URL.createObjectURL(blob)
+        link.download = '账户列表.xlsx'
+        link.click()
+        window.URL.revokeObjectURL(link.href)
+        this.exportLoading = false
+      }).catch(() => {
+        this.$message.error('导出失败')
+        this.exportLoading = false
+      })
+    },
+    showImportDialog() {
+      this.importDialogVisible = true
+      this.fileList = []
+      this.selectedFile = null
+      this.importResult = null
+    },
+    handleFileChange(file) {
+      this.selectedFile = file.raw
+    },
+    handleDownloadTemplate() {
+      downloadTemplate().then(response => {
+        const blob = new Blob([response], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+        const link = document.createElement('a')
+        link.href = window.URL.createObjectURL(blob)
+        link.download = '账户导入模板.xlsx'
+        link.click()
+        window.URL.revokeObjectURL(link.href)
+      }).catch(() => {
+        this.$message.error('下载模板失败')
+      })
+    },
+    handleImport() {
+      if (!this.selectedFile) {
+        this.$message.warning('请先选择文件')
+        return
+      }
+      this.importLoading = true
+      importAccounts(this.selectedFile).then(response => {
+        this.importResult = response.data
+        this.importLoading = false
+        if (this.importResult.successCount > 0) {
+          this.getAccountList()
+        }
+      }).catch(() => {
+        this.$message.error('导入失败')
+        this.importLoading = false
       })
     }
   }

@@ -54,3 +54,32 @@ export function updateAccountRole(account) {
     data: account
   })
 }
+
+export function exportRoles() {
+  return request({
+    url: '/role/export',
+    method: 'get',
+    responseType: 'blob'
+  })
+}
+
+export function importRoles(file) {
+  const formData = new FormData()
+  formData.append('file', file)
+  return request({
+    url: '/role/import',
+    method: 'post',
+    data: formData,
+    headers: {
+      'Content-Type': 'multipart/form-data'
+    }
+  })
+}
+
+export function downloadRoleTemplate() {
+  return request({
+    url: '/role/template',
+    method: 'get',
+    responseType: 'blob'
+  })
+}
