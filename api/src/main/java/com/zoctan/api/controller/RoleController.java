@@ -2,6 +2,7 @@ package com.zoctan.api.controller;
 
 import com.github.pagehelper.PageHelper;
 import com.github.pagehelper.PageInfo;
+import com.zoctan.api.annotation.OperationLogAnnotation;
 import com.zoctan.api.core.response.Result;
 import com.zoctan.api.core.response.ResultGenerator;
 import com.zoctan.api.dto.RoleWithPermission;
@@ -24,6 +25,7 @@ import java.util.List;
 public class RoleController {
   @Resource private RoleService roleService;
 
+  @OperationLogAnnotation(operationType = "ROLE", operationDesc = "创建角色")
   @PreAuthorize("hasAuthority('role:add')")
   @PostMapping
   public Result add(@RequestBody final RoleWithPermission role, final Principal principal) {
@@ -31,6 +33,7 @@ public class RoleController {
     return ResultGenerator.genOkResult();
   }
 
+  @OperationLogAnnotation(operationType = "ROLE", operationDesc = "删除角色")
   @PreAuthorize("hasAuthority('role:delete')")
   @DeleteMapping("/{id}")
   public Result delete(@PathVariable final Long id, final Principal principal) {
@@ -42,6 +45,7 @@ public class RoleController {
     return ResultGenerator.genOkResult();
   }
 
+  @OperationLogAnnotation(operationType = "ROLE", operationDesc = "更新角色")
   @PreAuthorize("hasAuthority('role:update')")
   @PutMapping
   public Result update(@RequestBody final RoleWithPermission role, final Principal principal) {

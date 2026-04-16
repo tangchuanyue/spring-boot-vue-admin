@@ -2,6 +2,7 @@ package com.zoctan.api.controller;
 
 import com.github.pagehelper.PageHelper;
 import com.github.pagehelper.PageInfo;
+import com.zoctan.api.annotation.OperationLogAnnotation;
 import com.zoctan.api.core.jwt.JwtUtil;
 import com.zoctan.api.core.response.Result;
 import com.zoctan.api.core.response.ResultGenerator;
@@ -34,6 +35,7 @@ public class AccountController {
   @Resource private AccountDetailsServiceImpl userDetailsService;
   @Resource private JwtUtil jwtUtil;
 
+  @OperationLogAnnotation(operationType = "ACCOUNT", operationDesc = "创建账户")
   @PostMapping
   public Result register(
       @RequestBody @Valid final AccountDto account, final BindingResult bindingResult) {
@@ -48,6 +50,7 @@ public class AccountController {
     }
   }
 
+  @OperationLogAnnotation(operationType = "ACCOUNT", operationDesc = "删除账户")
   @PreAuthorize("hasAuthority('account:delete')")
   @DeleteMapping("/{id}")
   public Result delete(@PathVariable final Long id, final Principal principal) {
@@ -68,6 +71,7 @@ public class AccountController {
   }
 
   /** 更新其他账户的资料 */
+  @OperationLogAnnotation(operationType = "ACCOUNT", operationDesc = "更新账户")
   @PreAuthorize("hasAuthority('account:update')")
   @PutMapping("/{id}")
   public Result updateOthers(
@@ -123,6 +127,7 @@ public class AccountController {
     return ResultGenerator.genOkResult(pageInfo);
   }
 
+  @OperationLogAnnotation(operationType = "LOGIN", operationDesc = "用户登录")
   @PostMapping("/token")
   public Result login(@RequestBody final Account account) {
     // {"name":"admin", "password":"admin123"}
@@ -159,6 +164,7 @@ public class AccountController {
     return this.getToken(account.getName());
   }
 
+  @OperationLogAnnotation(operationType = "LOGOUT", operationDesc = "用户登出")
   @DeleteMapping("/token")
   public Result logout(final Principal principal) {
     this.jwtUtil.invalidRedisToken(principal.getName());
