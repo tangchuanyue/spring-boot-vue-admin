@@ -55,19 +55,25 @@ public class JwtUtil {
       final boolean isAdmin) {
     // 函数式创建 token，避免重复书写
     final Supplier<String> createToken = () -> this.createToken(name, grantedAuthorities, isAdmin);
-    // 看看缓存有没有账户 token
-    final String token = (String) this.redisUtils.getValue(name);
-    // 没有登录过
-    if (StringUtils.isBlank(token)) {
-      return createToken.get();
-    }
-    final boolean isValidate = (boolean) this.redisUtils.getValue(token);
-    // token 仍有效
-    if (isValidate) {
-      // 删除，重新签发
-      this.redisUtils.delete(name);
-      this.redisUtils.delete(token);
-      return createToken.get();
+    try {
+      // 看看缓存有没有账户 token
+      final String token = (String) this.redisUtils.getValue(name);
+      // 没有登录过
+      if (StringUtils.isBlank(token)) {
+        return createToken.get();
+      }
+      final Object validateObj = this.redisUtils.getValue(token);
+      final boolean isValidate = validateObj != null && (boolean) validateObj;
+      // token 仍有效
+      if (isValidate) {
+        // 删除，重新签发
+        this.redisUtils.delete(name);
+        this.redisUtils.delete(token);
+        return createToken.get();
+      }
+    } catch (final Exception e) {
+      // Redis连接异常时降级处理：直接创建新token
+      log.warn("==> Redis连接异常，直接创建新token: {}", e.getMessage());
     }
     return createToken.get();
   }
@@ -78,9 +84,13 @@ public class JwtUtil {
    * @param name 账户名
    */
   public void invalidRedisToken(final String name) {
-    // 将 token 设置为无效
-    final String token = (String) this.redisUtils.getValue(name);
-    Optional.ofNullable(token).ifPresent(_token -> this.redisUtils.setValue(_token, false));
+    try {
+      // 将 token 设置为无效
+      final String token = (String) this.redisUtils.getValue(name);
+      Optional.ofNullable(token).ifPresent(_token -> this.redisUtils.setValue(_token, false));
+    } catch (final Exception e) {
+      log.warn("==> Redis连接异常，无法清除token: {}", e.getMessage());
+    }
   }
 
   /** 从请求头或请求参数中获取 token */
@@ -110,11 +120,16 @@ public class JwtUtil {
   /** 验证 token 是否正确 */
   public boolean validateToken(final String token) {
     boolean isValidate = true;
-    final Object redisTokenValidate = this.redisUtils.getValue(token);
-    // 可能 redis 部署出现了问题
-    // 或者清空了缓存导致 token 键不存在
-    if (redisTokenValidate != null) {
-      isValidate = (boolean) redisTokenValidate;
+    try {
+      final Object redisTokenValidate = this.redisUtils.getValue(token);
+      // 可能 redis 部署出现了问题
+      // 或者清空了缓存导致 token 键不存在
+      if (redisTokenValidate != null) {
+        isValidate = (boolean) redisTokenValidate;
+      }
+    } catch (final Exception e) {
+      // Redis连接异常时降级处理：只验证JWT本身的有效性
+      log.warn("==> Redis连接异常，只验证JWT本身: {}", e.getMessage());
     }
     // 能正确解析 token，并且 redis 中缓存的 token 也是有效的
     return this.parseToken(token) != null && isValidate;
@@ -157,14 +172,19 @@ public class JwtUtil {
                 // 使用LZ77算法与哈夫曼编码结合的压缩算法进行压缩
                 .compressWith(CompressionCodecs.DEFLATE)
                 .compact();
-    // 保存账户 token
-    // 因为账户注销后 JWT 本身只要没过期就仍然有效，所以只能通过 redis 缓存来校验有无效
-    // 校验时只要 redis 中的 token 无效即可（JWT 本身可以校验有无过期，而 redis 过期即被删除了）
-    // true 有效
-    this.redisUtils.setValue(token, true, expireTime);
-    // redis 过期时间和 JWT 的一致
-    this.redisUtils.setValue(name, token, expireTime);
-    JwtUtil.log.debug("==> Redis set Account<{}> token: {}", name, token);
+    try {
+      // 保存账户 token
+      // 因为账户注销后 JWT 本身只要没过期就仍然有效，所以只能通过 redis 缓存来校验有无效
+      // 校验时只要 redis 中的 token 无效即可（JWT 本身可以校验有无过期，而 redis 过期即被删除了）
+      // true 有效
+      this.redisUtils.setValue(token, true, expireTime);
+      // redis 过期时间和 JWT 的一致
+      this.redisUtils.setValue(name, token, expireTime);
+      JwtUtil.log.debug("==> Redis set Account<{}> token: {}", name, token);
+    } catch (final Exception e) {
+      // Redis连接异常时降级处理：只返回token，不保存到Redis
+      log.warn("==> Redis连接异常，无法保存token到Redis: {}", e.getMessage());
+    }
     return token;
   }
 
