@@ -17,6 +17,21 @@
             v-if="hasPermission('role:add')"
             @click.native.prevent="showAddRoleDialog"
           >添加角色</el-button>
+          <el-button
+            type="warning"
+            size="mini"
+            icon="el-icon-download"
+            v-if="hasPermission('role:export')"
+            @click.native.prevent="handleExport"
+            :loading="exportLoading"
+          >导出</el-button>
+          <el-button
+            type="info"
+            size="mini"
+            icon="el-icon-upload2"
+            v-if="hasPermission('role:import')"
+            @click.native.prevent="importDialogVisible = true"
+          >导入</el-button>
         </el-form-item>
       </el-form>
     </div>
@@ -136,6 +151,75 @@
         >更新</el-button>
       </div>
     </el-dialog>
+
+    <el-dialog title="导入角色" :visible.sync="importDialogVisible" width="70%">
+      <el-upload
+        class="upload-demo"
+        action=""
+        :auto-upload="false"
+        :show-file-list="false"
+        accept=".xlsx,.xls"
+        :on-change="handleFileChange"
+        style="display: inline-block;margin-right: 10px;"
+      >
+        <el-button size="small" type="primary">选择文件</el-button>
+      </el-upload>
+      <el-button size="small" @click="handleDownloadTemplate">下载模板</el-button>
+      <div v-if="importFileName" style="margin: 10px 0;color: #409EFF;">
+        已选择文件：{{ importFileName }}
+      </div>
+
+      <div v-if="importPreviewData.length > 0" style="margin-top: 20px;">
+        <el-alert
+          :title="'校验完成，共 ' + importResult.successCount + ' 条有效数据，' + importResult.failCount + ' 条错误数据'"
+          :type="importResult.failCount > 0 ? 'warning' : 'success'"
+          show-icon
+          style="margin-bottom: 15px;"
+        >
+        </el-alert>
+
+        <el-table
+          :data="importPreviewData"
+          border
+          size="small"
+          max-height="300"
+        >
+          <el-table-column label="行号" align="center" width="80">
+            <template slot-scope="scope">{{ scope.$index + 2 }}</template>
+          </el-table-column>
+          <el-table-column label="角色名" align="center" prop="name" />
+          <el-table-column label="描述" align="center" prop="description" />
+          <el-table-column label="状态" align="center" width="100">
+            <template slot-scope="scope">
+              <span v-if="getRowError(scope.$index + 2)">
+                <el-tag type="danger" size="mini">错误</el-tag>
+              </span>
+              <span v-else>
+                <el-tag type="success" size="mini">正常</el-tag>
+              </span>
+            </template>
+          </el-table-column>
+        </el-table>
+
+        <div v-if="importResult.errors.length > 0" style="margin-top: 15px;">
+          <el-alert title="错误详情" type="error">
+            <div v-for="(error, index) in importResult.errors" :key="index">
+              第{{ error.rowNum }}行 {{ error.field }}：{{ error.message }}
+            </div>
+          </el-alert>
+        </div>
+      </div>
+
+      <div slot="footer" class="dialog-footer">
+        <el-button @click.native.prevent="importDialogVisible = false">取消</el-button>
+        <el-button
+          type="primary"
+          :loading="importLoading"
+          @click.native.prevent="handleExecuteImport"
+          :disabled="importPreviewData.length === 0"
+        >确认导入</el-button>
+      </div>
+    </el-dialog>
   </div>
 </template>
 <script>
@@ -144,9 +228,13 @@ import {
   listResourcePermission,
   add as addRole,
   update as updateRole,
-  remove
+  remove,
+  exportExcel,
+  exportTemplate,
+  importPreview,
+  executeImport
 } from '@/api/role'
-import { unix2CurrentTime } from '@/utils'
+import { unix2CurrentTime, downloadBlob } from '@/utils'
 import { mapGetters } from 'vuex'
 
 export default {
@@ -195,6 +283,17 @@ export default {
       },
       createRules: {
         name: [{ required: true, trigger: 'blur', validator: validateRoleName }]
+      },
+      exportLoading: false,
+      importLoading: false,
+      importDialogVisible: false,
+      importFileName: '',
+      importFile: null,
+      importPreviewData: [],
+      importResult: {
+        successCount: 0,
+        failCount: 0,
+        errors: []
       }
     }
   },
@@ -488,6 +587,66 @@ export default {
       if (_index < 0) {
         arr.push(val)
       }
+    },
+    handleExport() {
+      this.exportLoading = true
+      exportExcel().then(response => {
+        downloadBlob(response, '角色列表.xlsx')
+        this.$message.success('导出成功')
+        this.exportLoading = false
+      }).catch(() => {
+        this.$message.error('导出失败')
+        this.exportLoading = false
+      })
+    },
+    handleDownloadTemplate() {
+      exportTemplate().then(response => {
+        downloadBlob(response, '角色导入模板.xlsx')
+        this.$message.success('模板下载成功')
+      }).catch(() => {
+        this.$message.error('模板下载失败')
+      })
+    },
+    handleFileChange(file) {
+      this.importFile = file.raw
+      this.importFileName = file.name
+      this.importLoading = true
+      importPreview(this.importFile).then(response => {
+        this.importPreviewData = response.data.previewData
+        this.importResult.successCount = response.data.successCount
+        this.importResult.failCount = response.data.failCount
+        this.importResult.errors = response.data.errors
+        this.importLoading = false
+      }).catch(() => {
+        this.$message.error('文件解析失败')
+        this.importLoading = false
+      })
+    },
+    getRowError(rowNum) {
+      return this.importResult.errors.find(e => e.rowNum === rowNum)
+    },
+    handleExecuteImport() {
+      this.$confirm('确认导入数据？重复角色名将执行更新操作', '提示', {
+        confirmButtonText: '确认',
+        cancelButtonText: '取消',
+        type: 'warning'
+      }).then(() => {
+        this.importLoading = true
+        executeImport(this.importPreviewData).then(response => {
+          this.$message.success('导入完成，成功 ' + response.data.successCount + ' 条，失败 ' + response.data.failCount + ' 条')
+          this.importDialogVisible = false
+          this.importPreviewData = []
+          this.importFileName = ''
+          this.importFile = null
+          this.getRoleList()
+          this.importLoading = false
+        }).catch(() => {
+          this.$message.error('导入失败')
+          this.importLoading = false
+        })
+      }).catch(() => {
+        this.$message.info('已取消导入')
+      })
     }
   }
 }

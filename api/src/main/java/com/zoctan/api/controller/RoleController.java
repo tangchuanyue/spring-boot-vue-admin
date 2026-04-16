@@ -4,14 +4,19 @@ import com.github.pagehelper.PageHelper;
 import com.github.pagehelper.PageInfo;
 import com.zoctan.api.core.response.Result;
 import com.zoctan.api.core.response.ResultGenerator;
+import com.zoctan.api.dto.ImportResult;
+import com.zoctan.api.dto.RoleExcelVO;
 import com.zoctan.api.dto.RoleWithPermission;
 import com.zoctan.api.dto.RoleWithResource;
 import com.zoctan.api.entity.Role;
 import com.zoctan.api.service.RoleService;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import javax.annotation.Resource;
+import javax.servlet.http.HttpServletResponse;
+import java.io.IOException;
 import java.security.Principal;
 import java.util.List;
 
@@ -72,5 +77,31 @@ public class RoleController {
     final List<Role> list = this.roleService.listAll();
     final PageInfo<Role> pageInfo = new PageInfo<>(list);
     return ResultGenerator.genOkResult(pageInfo);
+  }
+
+  @PreAuthorize("hasAuthority('role:export')")
+  @GetMapping("/export")
+  public void export(HttpServletResponse response) {
+    this.roleService.exportExcel(response);
+  }
+
+  @PreAuthorize("hasAuthority('role:export')")
+  @GetMapping("/export/template")
+  public void exportTemplate(HttpServletResponse response) {
+    this.roleService.exportTemplate(response);
+  }
+
+  @PreAuthorize("hasAuthority('role:import')")
+  @PostMapping("/import/preview")
+  public Result importPreview(@RequestParam("file") MultipartFile file) throws IOException {
+    ImportResult<RoleExcelVO> result = this.roleService.previewAndValidate(file.getInputStream());
+    return ResultGenerator.genOkResult(result);
+  }
+
+  @PreAuthorize("hasAuthority('role:import')")
+  @PostMapping("/import")
+  public Result doImport(@RequestBody final List<RoleExcelVO> list) {
+    ImportResult<RoleExcelVO> result = this.roleService.executeImport(list);
+    return ResultGenerator.genOkResult(result);
   }
 }
