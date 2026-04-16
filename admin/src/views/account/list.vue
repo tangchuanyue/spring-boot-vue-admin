@@ -224,7 +224,7 @@ export default {
       },
       btnLoading: false, // 按钮等待动画
       tmpAccount: {
-        accountId: '',
+        id: '',
         email: '',
         name: '',
         password: '',
@@ -357,7 +357,7 @@ export default {
     showUpdateAccountDialog(index) {
       this.dialogFormVisible = true
       this.dialogStatus = 'update'
-      this.tmpAccount.accountId = this.accountList[index].id
+      this.tmpAccount.id = this.accountList[index].id
       this.tmpAccount.email = this.accountList[index].email
       this.tmpAccount.name = this.accountList[index].name
       this.tmpAccount.password = ''
@@ -382,7 +382,7 @@ export default {
     showUpdateAccountRoleDialog(index) {
       this.dialogFormVisible = true
       this.dialogStatus = 'updateRole'
-      this.tmpAccount.accountId = this.accountList[index].id
+      this.tmpAccount.id = this.accountList[index].id
       this.tmpAccount.email = this.accountList[index].email
       this.tmpAccount.name = this.accountList[index].name
       this.tmpAccount.password = ''
