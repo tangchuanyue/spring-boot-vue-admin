@@ -76,3 +76,32 @@ export function logout() {
     method: 'delete'
   })
 }
+
+export function exportAccounts() {
+  return request({
+    url: '/account/export',
+    method: 'get',
+    responseType: 'blob'
+  })
+}
+
+export function importAccounts(file) {
+  const formData = new FormData()
+  formData.append('file', file)
+  return request({
+    url: '/account/import',
+    method: 'post',
+    data: formData,
+    headers: {
+      'Content-Type': 'multipart/form-data'
+    }
+  })
+}
+
+export function downloadTemplate() {
+  return request({
+    url: '/account/template',
+    method: 'get',
+    responseType: 'blob'
+  })
+}

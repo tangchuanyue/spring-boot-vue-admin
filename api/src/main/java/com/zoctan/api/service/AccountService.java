@@ -2,10 +2,13 @@ package com.zoctan.api.service;
 
 import com.zoctan.api.core.service.Service;
 import com.zoctan.api.dto.AccountDto;
+import com.zoctan.api.dto.AccountImportDto;
 import com.zoctan.api.dto.AccountWithRole;
 import com.zoctan.api.dto.AccountWithRolePermission;
+import com.zoctan.api.dto.ImportResult;
 import com.zoctan.api.entity.Account;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 import java.util.Map;
@@ -70,4 +73,28 @@ public interface AccountService extends Service<Account> {
    * @return boolean
    */
   boolean verifyPassword(String rawPassword, String encodedPassword);
+
+  /**
+   * 导出账户列表为Excel
+   *
+   * @return Excel字节数组
+   * @throws Exception 异常
+   */
+  byte[] exportAccounts() throws Exception;
+
+  /**
+   * 从Excel导入账户
+   *
+   * @param file Excel文件
+   * @return 导入结果
+   * @throws Exception 异常
+   */
+  ImportResult importAccounts(MultipartFile file) throws Exception;
+
+  /**
+   * 批量保存或更新账户
+   *
+   * @param accountList 账户列表
+   */
+  void saveOrUpdateBatch(List<AccountImportDto> accountList);
 }

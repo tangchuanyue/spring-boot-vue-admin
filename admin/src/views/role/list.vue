@@ -17,6 +17,21 @@
             v-if="hasPermission('role:add')"
             @click.native.prevent="showAddRoleDialog"
           >添加角色</el-button>
+          <el-button
+            type="warning"
+            size="mini"
+            icon="el-icon-download"
+            v-if="hasPermission('role:export')"
+            @click.native.prevent="handleExport"
+            :loading="exportLoading"
+          >导出</el-button>
+          <el-button
+            type="info"
+            size="mini"
+            icon="el-icon-upload2"
+            v-if="hasPermission('role:import')"
+            @click.native.prevent="showImportDialog"
+          >导入</el-button>
         </el-form-item>
       </el-form>
     </div>
@@ -105,7 +120,6 @@
               :type="isMenuNone(index) ? '' : (isMenuAll(index) ? 'success' : 'primary')"
               @click.native.prevent="checkAll(index)"
             >{{ permission.resource }}</el-button>
-            <!-- https://element.eleme.cn/#/zh-CN/component/checkbox#indeterminate-zhuang-tai -->
             <el-checkbox-group v-model="tempRole.permissionIdList">
               <el-checkbox
                 :disabled="dialogStatus === 'show'"
@@ -136,6 +150,42 @@
         >更新</el-button>
       </div>
     </el-dialog>
+
+    <el-dialog title="导入角色" :visible.sync="importDialogVisible" width="600px">
+      <el-upload
+        ref="upload"
+        action="#"
+        :auto-upload="false"
+        :limit="1"
+        accept=".xlsx,.xls"
+        :on-change="handleFileChange"
+        :file-list="fileList"
+      >
+        <el-button size="small" type="primary">选择文件</el-button>
+        <div slot="tip" class="el-upload__tip">只能上传xlsx/xls文件</div>
+      </el-upload>
+      <div style="margin-top: 10px;">
+        <el-button size="small" @click="handleDownloadTemplate">下载模板</el-button>
+      </div>
+      <div v-if="importResult" style="margin-top: 20px;">
+        <el-alert
+          :title="'导入完成：成功 ' + importResult.successCount + ' 条，失败 ' + importResult.failCount + ' 条'"
+          :type="importResult.failCount > 0 ? 'warning' : 'success'"
+          :closable="false"
+          show-icon
+        />
+        <div v-if="importResult.errors && importResult.errors.length > 0" style="margin-top: 10px;">
+          <el-table :data="importResult.errors" border size="small" max-height="200">
+            <el-table-column prop="row" label="行号" width="80" />
+            <el-table-column prop="reason" label="错误原因" />
+          </el-table>
+        </div>
+      </div>
+      <div slot="footer" class="dialog-footer">
+        <el-button @click.native.prevent="importDialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="importLoading" @click.native.prevent="handleImport">确认导入</el-button>
+      </div>
+    </el-dialog>
   </div>
 </template>
 <script>
@@ -144,7 +194,10 @@ import {
   listResourcePermission,
   add as addRole,
   update as updateRole,
-  remove
+  remove,
+  exportRoles,
+  importRoles,
+  downloadRoleTemplate
 } from '@/api/role'
 import { unix2CurrentTime } from '@/utils'
 import { mapGetters } from 'vuex'
@@ -159,12 +212,6 @@ export default {
     }
   },
   data() {
-    /**
-     * 验证角色名
-     * @param rule 规则
-     * @param value 角色名
-     * @param callback 回调
-     */
     const validateRoleName = (rule, value, callback) => {
       if (value === '') {
         callback(new Error('角色名不能为空'))
@@ -195,7 +242,13 @@ export default {
       },
       createRules: {
         name: [{ required: true, trigger: 'blur', validator: validateRoleName }]
-      }
+      },
+      exportLoading: false,
+      importDialogVisible: false,
+      importLoading: false,
+      fileList: [],
+      selectedFile: null,
+      importResult: null
     }
   },
   computed: {
@@ -203,9 +256,6 @@ export default {
   },
   methods: {
     unix2CurrentTime,
-    /**
-     * 获取所有角色权限
-     */
     getPermissionList() {
       listResourcePermission().then(response => {
         this.permissionList = response.data.list
@@ -213,9 +263,6 @@ export default {
         this.$message.error('加载权限列表失败')
       })
     },
-    /**
-     * 获取角色列表
-     */
     getRoleList() {
       this.listLoading = true
       listRoleWithPermission(this.listQuery).then(response => {
@@ -226,34 +273,18 @@ export default {
         this.$message.error('加载角色列表失败')
       })
     },
-    /**
-     * 改变每页数量
-     * @param size 页大小
-     */
     handleSizeChange(size) {
       this.listQuery.page = 1
       this.listQuery.size = size
       this.getRoleList()
     },
-    /**
-     * 改变页码
-     * @param page 页号
-     */
     handleCurrentChange(page) {
       this.listQuery.page = page
       this.getRoleList()
     },
-    /**
-     * 表格序号
-     * @param index 数据下标
-     * @returns 表格序号
-     */
     getTableIndex(index) {
       return (this.listQuery.page - 1) * this.listQuery.size + index + 1
     },
-    /**
-     * 显示新增角色对话框
-     */
     showAddRoleDialog() {
       this.dialogFormVisible = true
       this.dialogStatus = 'add'
@@ -261,10 +292,6 @@ export default {
       this.tempRole.id = ''
       this.tempRole.permissionIdList = []
     },
-    /**
-     * 显示更新角色的对话框
-     * @param index 角色下标
-     */
     showUpdateRoleDialog(index) {
       this.dialogFormVisible = true
       this.dialogStatus = 'update'
@@ -280,10 +307,6 @@ export default {
         }
       }
     },
-    /**
-     * 显示角色权限的对话框
-     * @param index 角色下标
-     */
     showRoleDialog(index) {
       this.dialogFormVisible = true
       this.dialogStatus = 'show'
@@ -305,9 +328,6 @@ export default {
         }
       }
     },
-    /**
-     * 添加新角色
-     */
     addRole() {
       this.$refs.tempRole.validate(valid => {
         if (
@@ -328,9 +348,6 @@ export default {
         }
       })
     },
-    /**
-     * 修改角色
-     */
     updateRole() {
       this.$refs.tempRole.validate(valid => {
         if (
@@ -351,12 +368,6 @@ export default {
         }
       })
     },
-    /**
-     * 校验角色名是否已经存在
-     * @param id 角色id
-     * @param name 角色名
-     * @returns {boolean}
-     */
     isRoleNameUnique(id, name) {
       for (let i = 0; i < this.roleList.length; i++) {
         if (this.roleList[i].id !== id && this.roleList[i].name === name) {
@@ -366,11 +377,6 @@ export default {
       }
       return true
     },
-    /**
-     * 移除角色
-     * @param index 角色下标
-     * @returns {boolean}
-     */
     removeRole(index) {
       this.$confirm('删除该角色？', '警告', {
         confirmButtonText: '是',
@@ -388,11 +394,6 @@ export default {
         this.$message.info('已取消删除')
       })
     },
-    /**
-     * 判断角色菜单内的权限是否一个都没选
-     * @param index 下标
-     * @returns {boolean}
-     */
     isMenuNone(index) {
       const handleList = this.permissionList[index].handleList
       for (let i = 0; i < handleList.length; i++) {
@@ -402,11 +403,6 @@ export default {
       }
       return true
     },
-    /**
-     * 判断角色菜单内的权限是否全选了
-     * @param index 下标
-     * @returns {boolean}
-     */
     isMenuAll(index) {
       const handleList = this.permissionList[index].handleList
       for (let i = 0; i < handleList.length; i++) {
@@ -416,33 +412,19 @@ export default {
       }
       return true
     },
-    /**
-     * 根据菜单状态check所有checkbox
-     * @param index 下标
-     */
     checkAll(index) {
       if (this.isMenuAll(index)) {
-        // 如果已经全选了,则全部取消
         this.cancelAll(index)
       } else {
-        // 如果尚未全选,则全选
         this.selectAll(index)
       }
     },
-    /**
-     * checkbox全部选中
-     * @param index 下标
-     */
     selectAll(index) {
       const handleList = this.permissionList[index].handleList
       for (let i = 0; i < handleList.length; i++) {
         this.addUnique(handleList[i].id, this.tempRole.permissionIdList)
       }
     },
-    /**
-     * checkbox全部取消选中
-     * @param index 下标
-     */
     cancelAll(index) {
       const handleList = this.permissionList[index].handleList
       for (let i = 0; i < handleList.length; i++) {
@@ -452,42 +434,77 @@ export default {
         }
       }
     },
-    /**
-     * 本方法会在勾选状态改变之后触发
-     * @param item 选项
-     * @param index 对应下标
-     */
     handleChecked(item, index) {
       if (this.tempRole.permissionIdList.indexOf(item.id) > -1) {
-        // 选中事件
-        // 如果之前未勾选本权限,现在勾选完之后,tempRole里就会包含本id
-        // 那么就要将必选的权限勾上
         this.makePermissionChecked(index)
       } else {
-        // 取消选中事件
         this.cancelAll(index)
       }
     },
-    /**
-     * 将角色菜单必选的权限勾上（这里并没有做必选的数据库字段）
-     * @param index 权限对应下标
-     */
     makePermissionChecked(index) {
       const handleList = this.permissionList[index].handleList
       for (let i = 0; i < handleList.length; i++) {
         this.addUnique(handleList[i].id, this.tempRole.permissionIdList)
       }
     },
-    /**
-     * 数组内防重复地添加元素
-     * @param val 值
-     * @param arr 数组
-     */
     addUnique(val, arr) {
       const _index = arr.indexOf(val)
       if (_index < 0) {
         arr.push(val)
       }
+    },
+    handleExport() {
+      this.exportLoading = true
+      exportRoles().then(response => {
+        const blob = new Blob([response], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+        const link = document.createElement('a')
+        link.href = window.URL.createObjectURL(blob)
+        link.download = '角色列表.xlsx'
+        link.click()
+        window.URL.revokeObjectURL(link.href)
+        this.exportLoading = false
+      }).catch(() => {
+        this.$message.error('导出失败')
+        this.exportLoading = false
+      })
+    },
+    showImportDialog() {
+      this.importDialogVisible = true
+      this.fileList = []
+      this.selectedFile = null
+      this.importResult = null
+    },
+    handleFileChange(file) {
+      this.selectedFile = file.raw
+    },
+    handleDownloadTemplate() {
+      downloadRoleTemplate().then(response => {
+        const blob = new Blob([response], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+        const link = document.createElement('a')
+        link.href = window.URL.createObjectURL(blob)
+        link.download = '角色导入模板.xlsx'
+        link.click()
+        window.URL.revokeObjectURL(link.href)
+      }).catch(() => {
+        this.$message.error('下载模板失败')
+      })
+    },
+    handleImport() {
+      if (!this.selectedFile) {
+        this.$message.warning('请先选择文件')
+        return
+      }
+      this.importLoading = true
+      importRoles(this.selectedFile).then(response => {
+        this.importResult = response.data
+        this.importLoading = false
+        if (this.importResult.successCount > 0) {
+          this.getRoleList()
+        }
+      }).catch(() => {
+        this.$message.error('导入失败')
+        this.importLoading = false
+      })
     }
   }
 }
