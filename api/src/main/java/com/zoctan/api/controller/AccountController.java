@@ -2,6 +2,7 @@ package com.zoctan.api.controller;
 
 import com.github.pagehelper.PageHelper;
 import com.github.pagehelper.PageInfo;
+import com.zoctan.api.core.annotation.OperationLog;
 import com.zoctan.api.core.jwt.JwtUtil;
 import com.zoctan.api.core.response.Result;
 import com.zoctan.api.core.response.ResultGenerator;
@@ -48,6 +49,7 @@ public class AccountController {
     }
   }
 
+  @OperationLog(type = "ACCOUNT", description = "删除账户")
   @PreAuthorize("hasAuthority('account:delete')")
   @DeleteMapping("/{id}")
   public Result delete(@PathVariable final Long id, final Principal principal) {
@@ -68,6 +70,7 @@ public class AccountController {
   }
 
   /** 更新其他账户的资料 */
+  @OperationLog(type = "ACCOUNT", description = "编辑账户")
   @PreAuthorize("hasAuthority('account:update')")
   @PutMapping("/{id}")
   public Result updateOthers(
@@ -123,6 +126,7 @@ public class AccountController {
     return ResultGenerator.genOkResult(pageInfo);
   }
 
+  @OperationLog(type = "LOGIN", description = "用户登录")
   @PostMapping("/token")
   public Result login(@RequestBody final Account account) {
     // {"name":"admin", "password":"admin123"}
@@ -159,6 +163,7 @@ public class AccountController {
     return this.getToken(account.getName());
   }
 
+  @OperationLog(type = "LOGOUT", description = "用户登出")
   @DeleteMapping("/token")
   public Result logout(final Principal principal) {
     this.jwtUtil.invalidRedisToken(principal.getName());
