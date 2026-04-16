@@ -6,7 +6,9 @@ import com.zoctan.api.core.jwt.JwtUtil;
 import com.zoctan.api.core.response.Result;
 import com.zoctan.api.core.response.ResultGenerator;
 import com.zoctan.api.dto.AccountDto;
+import com.zoctan.api.dto.AccountExcelVO;
 import com.zoctan.api.dto.AccountWithRole;
+import com.zoctan.api.dto.ImportResult;
 import com.zoctan.api.entity.Account;
 import com.zoctan.api.service.AccountService;
 import com.zoctan.api.service.impl.AccountDetailsServiceImpl;
@@ -15,9 +17,12 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import javax.annotation.Resource;
+import javax.servlet.http.HttpServletResponse;
 import javax.validation.Valid;
+import java.io.IOException;
 import java.security.Principal;
 import java.util.List;
 import java.util.Map;
@@ -170,5 +175,31 @@ public class AccountController {
     final UserDetails accountDetails = this.userDetailsService.loadUserByUsername(name);
     final String token = this.jwtUtil.sign(name, accountDetails.getAuthorities(), true);
     return ResultGenerator.genOkResult(token);
+  }
+
+  @PreAuthorize("hasAuthority('account:export')")
+  @GetMapping("/export")
+  public void export(HttpServletResponse response) {
+    this.accountService.exportExcel(response);
+  }
+
+  @PreAuthorize("hasAuthority('account:export')")
+  @GetMapping("/export/template")
+  public void exportTemplate(HttpServletResponse response) {
+    this.accountService.exportTemplate(response);
+  }
+
+  @PreAuthorize("hasAuthority('account:import')")
+  @PostMapping("/import/preview")
+  public Result importPreview(@RequestParam("file") MultipartFile file) throws IOException {
+    ImportResult<AccountExcelVO> result = this.accountService.previewAndValidate(file.getInputStream());
+    return ResultGenerator.genOkResult(result);
+  }
+
+  @PreAuthorize("hasAuthority('account:import')")
+  @PostMapping("/import")
+  public Result doImport(@RequestBody final List<AccountExcelVO> list) {
+    ImportResult<AccountExcelVO> result = this.accountService.executeImport(list);
+    return ResultGenerator.genOkResult(result);
   }
 }

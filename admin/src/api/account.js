@@ -76,3 +76,40 @@ export function logout() {
     method: 'delete'
   })
 }
+
+export function exportExcel() {
+  return request({
+    url: '/account/export',
+    method: 'get',
+    responseType: 'blob'
+  })
+}
+
+export function exportTemplate() {
+  return request({
+    url: '/account/export/template',
+    method: 'get',
+    responseType: 'blob'
+  })
+}
+
+export function importPreview(file) {
+  const formData = new FormData()
+  formData.append('file', file)
+  return request({
+    url: '/account/import/preview',
+    method: 'post',
+    data: formData,
+    headers: {
+      'Content-Type': 'multipart/form-data'
+    }
+  })
+}
+
+export function executeImport(data) {
+  return request({
+    url: '/account/import',
+    method: 'post',
+    data
+  })
+}
