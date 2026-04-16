@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.zoctan.api.mapper.OperationLogMapper">
+
+  <resultMap id="BaseResultMap" type="com.zoctan.api.entity.OperationLog">
+    <id column="id" jdbcType="BIGINT" property="id"/>
+    <result column="username" jdbcType="VARCHAR" property="username"/>
+    <result column="operation_type" jdbcType="VARCHAR" property="operationType"/>
+    <result column="description" jdbcType="VARCHAR" property="description"/>
+    <result column="ip" jdbcType="VARCHAR" property="ip"/>
+    <result column="request_params" jdbcType="VARCHAR" property="requestParams"/>
+    <result column="operation_time" jdbcType="TIMESTAMP" property="operationTime"/>
+  </resultMap>
+
+  <select id="findWithParam" parameterType="map" resultMap="BaseResultMap">
+    SELECT * FROM operation_log
+    <where>
+      <if test="operationType != null and operationType != ''">
+        AND operation_type = #{operationType}
+      </if>
+      <if test="username != null and username != ''">
+        AND username = #{username}
+      </if>
+      <if test="startDate != null and startDate != ''">
+        AND operation_time >= #{startDate}
+      </if>
+      <if test="endDate != null and endDate != ''">
+        AND operation_time &lt;= #{endDate}
+      </if>
+    </where>
+    ORDER BY operation_time DESC
+  </select>
+
+</mapper>

@@ -34,7 +34,7 @@ export function update(accountForm) {
 
 export function updateAccount(accountForm) {
   return request({
-    url: '/account/' + accountForm.Id,
+    url: '/account/' + accountForm.accountId,
     method: 'put',
     data: accountForm
   })
