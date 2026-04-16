@@ -168,7 +168,7 @@
   </div>
 </template>
 <script>
-import { list as getAccountList, search, register, remove, update as updateAccount } from '@/api/account'
+import { list as getAccountList, search, register, remove, updateAccount } from '@/api/account'
 import { list as getRoleList, updateAccountRole } from '@/api/role'
 import { isValidateEmail } from '@/utils/validate'
 import { unix2CurrentTime } from '@/utils'
@@ -358,6 +358,7 @@ export default {
       this.dialogFormVisible = true
       this.dialogStatus = 'update'
       this.tmpAccount.accountId = this.accountList[index].id
+      this.tmpAccount.id = this.accountList[index].id
       this.tmpAccount.email = this.accountList[index].email
       this.tmpAccount.name = this.accountList[index].name
       this.tmpAccount.password = ''

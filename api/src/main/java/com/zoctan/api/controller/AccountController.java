@@ -72,19 +72,29 @@ public class AccountController {
   @PutMapping("/{id}")
   public Result updateOthers(
       @PathVariable final Long id, @RequestBody final Account account, final Principal principal) {
+    if (id == null) {
+      return ResultGenerator.genFailedResult("用户ID不能为空");
+    }
     final Account dbAccount = this.accountService.getById(id);
     if (dbAccount == null) {
       return ResultGenerator.genFailedResult("用户不存在");
     }
+    account.setId(id);
     this.accountService.update(account);
     return ResultGenerator.genOkResult();
   }
 
   /** 更新自己的资料 */
   @PutMapping("/detail")
-  public Result updateMe(@RequestBody final Account account) {
-    this.accountService.update(account);
+  public Result updateMe(@RequestBody final Account account, final Principal principal) {
+    if (account.getId() == null) {
+      return ResultGenerator.genFailedResult("用户ID不能为空");
+    }
     final Account dbAccount = this.accountService.getById(account.getId());
+    if (dbAccount == null) {
+      return ResultGenerator.genFailedResult("用户不存在");
+    }
+    this.accountService.update(account);
     return this.getToken(dbAccount.getName());
   }
 
