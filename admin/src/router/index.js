@@ -80,5 +80,19 @@ export const asyncRouterMap = [
       component: _import('role/list'),
       meta: { permission: ['role:list'] }
     }]
+  },
+
+  {
+    path: '/operationLog',
+    component: Layout,
+    redirect: '/operationLog/list',
+    icon: 'log',
+    noDropDown: true,
+    children: [{
+      path: 'list',
+      name: '操作日志',
+      component: _import('operationLog/list'),
+      meta: { permission: ['role:list'] }
+    }]
   }
 ]

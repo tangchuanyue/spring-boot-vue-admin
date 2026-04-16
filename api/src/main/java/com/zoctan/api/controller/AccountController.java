@@ -1,5 +1,6 @@
 package com.zoctan.api.controller;
 
+import com.alibaba.fastjson.JSON;
 import com.github.pagehelper.PageHelper;
 import com.github.pagehelper.PageInfo;
 import com.zoctan.api.core.jwt.JwtUtil;
@@ -9,6 +10,7 @@ import com.zoctan.api.dto.AccountDto;
 import com.zoctan.api.dto.AccountWithRole;
 import com.zoctan.api.entity.Account;
 import com.zoctan.api.service.AccountService;
+import com.zoctan.api.service.OperationLogService;
 import com.zoctan.api.service.impl.AccountDetailsServiceImpl;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -33,6 +35,7 @@ public class AccountController {
   @Resource private AccountService accountService;
   @Resource private AccountDetailsServiceImpl userDetailsService;
   @Resource private JwtUtil jwtUtil;
+  @Resource private OperationLogService operationLogService;
 
   @PostMapping
   public Result register(
@@ -44,6 +47,7 @@ public class AccountController {
       return ResultGenerator.genFailedResult(msg);
     } else {
       this.accountService.save(account);
+      operationLogService.saveLog(account.getName(), "账户", "创建账户: " + account.getName(), JSON.toJSONString(account));
       return this.getToken(account.getName());
     }
   }
@@ -56,6 +60,7 @@ public class AccountController {
       return ResultGenerator.genFailedResult("用户不存在");
     }
     this.accountService.deleteById(id);
+    operationLogService.saveLog(principal.getName(), "账户", "删除账户: " + dbAccount.getName(), "id: " + id);
     return ResultGenerator.genOkResult();
   }
 
@@ -81,6 +86,7 @@ public class AccountController {
     }
     account.setId(id);
     this.accountService.update(account);
+    operationLogService.saveLog(principal.getName(), "账户", "编辑账户: " + account.getName(), JSON.toJSONString(account));
     return ResultGenerator.genOkResult();
   }
 
@@ -166,12 +172,14 @@ public class AccountController {
     }
     // 更新登录时间
     this.accountService.updateLoginTimeByName(account.getName());
+    operationLogService.saveLog(account.getName(), "登录", "用户登录", account.getName());
     return this.getToken(account.getName());
   }
 
   @DeleteMapping("/token")
   public Result logout(final Principal principal) {
     this.jwtUtil.invalidRedisToken(principal.getName());
+    operationLogService.saveLog(principal.getName(), "登出", "用户登出", principal.getName());
     return ResultGenerator.genOkResult();
   }
 

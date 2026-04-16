@@ -1,5 +1,6 @@
 package com.zoctan.api.controller;
 
+import com.alibaba.fastjson.JSON;
 import com.github.pagehelper.PageHelper;
 import com.github.pagehelper.PageInfo;
 import com.zoctan.api.core.response.Result;
@@ -7,6 +8,7 @@ import com.zoctan.api.core.response.ResultGenerator;
 import com.zoctan.api.dto.RoleWithPermission;
 import com.zoctan.api.dto.RoleWithResource;
 import com.zoctan.api.entity.Role;
+import com.zoctan.api.service.OperationLogService;
 import com.zoctan.api.service.RoleService;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -23,11 +25,13 @@ import java.util.List;
 @RequestMapping("/role")
 public class RoleController {
   @Resource private RoleService roleService;
+  @Resource private OperationLogService operationLogService;
 
   @PreAuthorize("hasAuthority('role:add')")
   @PostMapping
   public Result add(@RequestBody final RoleWithPermission role, final Principal principal) {
     this.roleService.save(role);
+    operationLogService.saveLog(principal.getName(), "角色", "创建角色: " + role.getName(), JSON.toJSONString(role));
     return ResultGenerator.genOkResult();
   }
 
@@ -39,6 +43,7 @@ public class RoleController {
       return ResultGenerator.genFailedResult("角色不存在");
     }
     this.roleService.deleteById(id);
+    operationLogService.saveLog(principal.getName(), "角色", "删除角色: " + dbRole.getName(), "id: " + id);
     return ResultGenerator.genOkResult();
   }
 
@@ -50,6 +55,7 @@ public class RoleController {
       return ResultGenerator.genFailedResult("角色不存在");
     }
     this.roleService.update(role);
+    operationLogService.saveLog(principal.getName(), "角色", "编辑角色: " + role.getName(), JSON.toJSONString(role));
     return ResultGenerator.genOkResult();
   }
 
