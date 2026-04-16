@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.zoctan.api.mapper.OperationLogMapper">
+  <resultMap id="BaseResultMap" type="com.zoctan.api.entity.OperationLog">
+    <id column="id" jdbcType="BIGINT" property="id"/>
+    <result column="username" jdbcType="VARCHAR" property="username"/>
+    <result column="operation_type" jdbcType="VARCHAR" property="operationType"/>
+    <result column="description" jdbcType="VARCHAR" property="description"/>
+    <result column="ip_address" jdbcType="VARCHAR" property="ipAddress"/>
+    <result column="request_params" jdbcType="VARCHAR" property="requestParams"/>
+    <result column="operation_time" jdbcType="TIMESTAMP" property="operationTime"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, username, operation_type, description, ip_address, request_params, operation_time
+  </sql>
+
+  <select id="findBy" resultMap="BaseResultMap">
+    SELECT
+    <include refid="Base_Column_List"/>
+    FROM operation_log
+    <where>
+      <if test="param.operationType != null and param.operationType != ''">
+        AND operation_type = #{param.operationType}
+      </if>
+      <if test="param.username != null and param.username != ''">
+        AND username LIKE CONCAT('%', #{param.username}, '%')
+      </if>
+      <if test="param.startTime != null and param.startTime != ''">
+        AND operation_time >= #{param.startTime}
+      </if>
+      <if test="param.endTime != null and param.endTime != ''">
+        AND operation_time &lt;= #{param.endTime}
+      </if>
+    </where>
+    ORDER BY operation_time DESC
+  </select>
+</mapper>

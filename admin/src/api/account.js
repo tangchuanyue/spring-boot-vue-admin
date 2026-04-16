@@ -33,10 +33,12 @@ export function update(accountForm) {
 }
 
 export function updateAccount(accountForm) {
+  // 将 accountId 映射为 id，以匹配后端实体类字段
+  const data = { ...accountForm, id: accountForm.accountId }
   return request({
-    url: '/account/' + accountForm.Id,
+    url: '/account/' + accountForm.accountId,
     method: 'put',
-    data: accountForm
+    data: data
   })
 }
 
