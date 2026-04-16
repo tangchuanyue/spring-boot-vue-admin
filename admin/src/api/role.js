@@ -54,3 +54,31 @@ export function updateAccountRole(account) {
     data: account
   })
 }
+
+// Excel导入导出相关接口
+export function exportExcel() {
+  return request({
+    url: '/role/export',
+    method: 'get',
+    responseType: 'blob'
+  })
+}
+
+export function downloadTemplate() {
+  return request({
+    url: '/role/template',
+    method: 'get',
+    responseType: 'blob'
+  })
+}
+
+export function importExcel(data) {
+  return request({
+    url: '/role/import',
+    method: 'post',
+    data: data,
+    headers: {
+      'Content-Type': 'multipart/form-data'
+    }
+  })
+}

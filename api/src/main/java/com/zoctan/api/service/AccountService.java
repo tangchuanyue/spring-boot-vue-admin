@@ -2,11 +2,16 @@ package com.zoctan.api.service;
 
 import com.zoctan.api.core.service.Service;
 import com.zoctan.api.dto.AccountDto;
+import com.zoctan.api.dto.AccountImportDto;
 import com.zoctan.api.dto.AccountWithRole;
 import com.zoctan.api.dto.AccountWithRolePermission;
+import com.zoctan.api.dto.ImportResultDto;
 import com.zoctan.api.entity.Account;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 
+import javax.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.List;
 import java.util.Map;
 
@@ -70,4 +75,28 @@ public interface AccountService extends Service<Account> {
    * @return boolean
    */
   boolean verifyPassword(String rawPassword, String encodedPassword);
+
+  /**
+   * 导出所有账户到Excel
+   *
+   * @param response HttpServletResponse
+   * @throws IOException IOException
+   */
+  void exportAllToExcel(HttpServletResponse response) throws IOException;
+
+  /**
+   * 下载账户导入模板
+   *
+   * @param response HttpServletResponse
+   * @throws IOException IOException
+   */
+  void downloadImportTemplate(HttpServletResponse response) throws IOException;
+
+  /**
+   * 从Excel导入账户
+   *
+   * @param inputStream 输入流
+   * @return 导入结果
+   */
+  ImportResultDto<AccountImportDto> importFromExcel(InputStream inputStream);
 }
