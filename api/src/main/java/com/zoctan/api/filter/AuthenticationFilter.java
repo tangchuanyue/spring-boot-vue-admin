@@ -51,28 +51,6 @@ public class AuthenticationFilter implements Filter {
         request.getMethod(),
         UrlUtils.getMappingUrl(request));
 
-    // 设置允许多个域名请求
-    String[] allowDomains = {"http://localhost:9999", "http://localhost:8080"};
-    Set<String> allowOrigins = new HashSet<>(Arrays.asList(allowDomains));
-    String origin = request.getHeader("Origin");
-    if (allowOrigins.contains(origin)) {
-      // 设置允许跨域的配置
-      response.setHeader("Access-Control-Allow-Origin", origin);
-    }
-    response.setHeader("Access-Control-Allow-Credentials", "true");
-    response.setHeader(
-        "Access-Control-Allow-Headers", "Content-Type, Content-Length, Authorization");
-    // 明确允许通过的方法，不建议使用 *
-    response.setHeader("Access-Control-Allow-Methods", "GET, POST, DELETE, PUT, PATCH, OPTIONS");
-    response.setHeader("Access-Control-Max-Age", "3600");
-    response.setHeader("Access-Control-Expose-Headers", "*");
-
-    // 预请求后，直接返回
-    // 返回码必须为 200 否则视为请求失败
-    if (HttpMethod.OPTIONS.matches(request.getMethod())) {
-      return;
-    }
-
     final String token = this.jwtUtil.getTokenFromRequest(request);
     if (!StringUtils.isEmpty(token)) {
       final String name = this.jwtUtil.getName(token);

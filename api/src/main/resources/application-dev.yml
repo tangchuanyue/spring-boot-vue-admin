@@ -11,9 +11,9 @@ spring:
     # 连接，注意各个配置，尤其是要一次性执行多条 SQL 时，要 allowMultiQueries=true
     url: jdbc:mysql://localhost:3306/admin_dev?useUnicode=true&useSSL=false&allowMultiQueries=true&characterEncoding=utf-8&useLegacyDatetimeCode=false&serverTimezone=UTC
     # 用户名 root
-    username: MyEnc({btTSNb3PH7saU2yQ7FeCsQ==})
+    username: root
     # 密码 root
-    password: MyEnc({VuLn6kkmZXt1402C9w9xUA==})
+    password: root
     # 驱动类
     driver-class-name: com.mysql.cj.jdbc.Driver
   cache:
